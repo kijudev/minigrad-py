@@ -17,8 +17,8 @@ class Value:
         out = Value(self.data + other.data, "", (self, other), "+")
 
         def backward():
-            self.grad = 1.0 * out.grad
-            other.grad = 1.0 * out.grad
+            self.grad += 1.0 * out.grad
+            other.grad += 1.0 * out.grad
 
         out.backward_closure = backward
         return out
@@ -27,8 +27,8 @@ class Value:
         out = Value(self.data * other.data, "", (self, other), "*")
 
         def backward():
-            self.grad = other.data * out.grad
-            other.grad = self.data * out.grad
+            self.grad += other.data * out.grad
+            other.grad += self.data * out.grad
 
         out.backward_closure = backward
         return out
@@ -39,7 +39,7 @@ class Value:
         out = Value(t, "tanh", (self,))
 
         def backward():
-            self.grad = (1 - t**2) * out.grad
+            self.grad += (1 - t**2) * out.grad
 
         out.backward_closure = backward
         return out
@@ -61,22 +61,26 @@ class Value:
         for child in self.prev:
             child.print(level + 1)
 
+    def topo_sort(self, value):
+        topo = []
+        visited = set()
 
-def topo_sort_value(value):
-    topo = []
-    visited = set()
+        def build_topo(v):
+            if v not in visited:
+                visited.add(v)
 
-    def build_topo(v):
-        if v not in visited:
-            visited.add(v)
+                for child in v.prev:
+                    build_topo(child)
 
-            for child in v.prev:
-                build_topo(child)
+                topo.append(v)
 
-            topo.append(v)
+        build_topo(value)
+        return topo
 
-    build_topo(value)
-    return topo
+    def backward(self):
+        values = self.topo_sort(self)
+        for v in reversed(values):
+            v.backward_closure()
 
 
 a = Value(2.0, "a")
@@ -97,8 +101,7 @@ L.grad = 1.0
 
 L.print()
 
-print()
+L.backward()
 
-values = topo_sort_value(L)
-for v in values:
-    print(v)
+print()
+L.print()
